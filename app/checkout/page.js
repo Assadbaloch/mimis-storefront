@@ -60,6 +60,32 @@ function clearStoredReview() {
   try { window.sessionStorage.removeItem(REVIEW_STORAGE_KEY); } catch { /* ignore */ }
 }
 
+// 2026-12-18: shown when Clover sends the customer back. A failed payment
+// returns to /checkout?error=payment-failed, a cancel to /checkout. Before this
+// the page ignored both: a declined customer saw no message and usually started
+// over (one customer tried 7 times on 2026-12-17 and never paid).
+function PaymentReturnNotice({ kind, phone }) {
+  if (!kind) return null;
+  const tel = String(phone || '').replace(/\D/g, '');
+  return (
+    <div role="alert" className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-6 text-left">
+      <p className="text-app font-semibold">
+        {kind === 'failed' ? 'Your payment didn\u2019t go through' : 'Payment not finished'}
+      </p>
+      <p className="text-app-soft text-sm mt-1">
+        {kind === 'failed'
+          ? 'You have not been charged. Please check the card number, expiry date and CVV, and that the ZIP code matches your card\u2019s billing address, or try another card.'
+          : 'You have not been charged. You can continue to payment whenever you\u2019re ready.'}
+      </p>
+      {tel && (
+        <p className="text-app-soft text-sm mt-1">
+          Rather order by phone? <a href={`tel:${tel}`} className="text-highlight font-semibold">Call {phone}</a>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   const { items, totalCents } = useCart();
   const { location, current: currentStore } = useLocation();
@@ -86,6 +112,8 @@ export default function CheckoutPage() {
   const [rewardCode, setRewardCode] = useState(null);
   const [discountCents, setDiscountCents] = useState(0);
   const [redirectNotice, setRedirectNotice] = useState('');
+  // 'failed' | 'cancelled' | '' -- see PaymentReturnNotice.
+  const [paymentReturn, setPaymentReturn] = useState('');
   const [promoCode, setPromoCode] = useState('');
   // Marketing email opt-in: unchecked by default, never required (lib/emailConsent.js).
   const [emailOptIn, setEmailOptIn] = useState(false);
@@ -128,6 +156,33 @@ export default function CheckoutPage() {
       if (stored) setCheckoutResult(stored);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Back from Clover: say what happened, and record it so failed payments are
+  // countable (Clover only ever tells the system about APPROVED payments).
+  // mimis.log_checkout_return never blocks the page; a failure is logged only.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const failed = params.get('error') === 'payment-failed';
+    let fromClover = false;
+    try { fromClover = !!document.referrer && /(^|\.)clover\.com$/i.test(new URL(document.referrer).hostname); } catch { /* ignore */ }
+    if (!failed && !fromClover) return;
+    setPaymentReturn(failed ? 'failed' : 'cancelled');
+    if (failed) {
+      params.delete('error');
+      const qs = params.toString();
+      try { window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '')); } catch { /* ignore */ }
+    }
+    const stored = readStoredReview();
+    try {
+      getSupabasePublicClient().rpc('log_checkout_return', {
+        p_order_id: stored?.order_id || null,
+        p_order_number: stored?.order_number || null,
+        p_kind: failed ? 'failed' : 'cancelled',
+        p_user_agent: String(window.navigator?.userAgent || '').slice(0, 300),
+      }).then(({ error }) => { if (error) console.error('log_checkout_return', error.message); });
+    } catch (e) { console.error('log_checkout_return', e); }
   }, []);
 
   // Pre-fill from this device's last checkout, then top up any still-blank
@@ -293,6 +348,7 @@ export default function CheckoutPage() {
       <div className="max-w-md mx-auto px-5 py-16">
         <h1 className="font-serif font-bold text-2xl text-app mb-1">Order #{order_number}</h1>
         <p className="text-app-soft mb-6 text-sm">Review your total, then continue to Clover&rsquo;s secure checkout to pay.</p>
+        <PaymentReturnNotice kind={paymentReturn} phone={currentStore?.display_phone} />
         {checkoutResult.scheduled_for && (
           <div className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-6">
             <p className="text-app font-semibold">Pre-order</p>
@@ -353,6 +409,15 @@ export default function CheckoutPage() {
         >
           {redirecting ? 'Redirecting…' : `Continue to Secure Payment — ${formatPrice(total_due_cents)}`}
         </button>
+        {paymentReturn === 'failed' && items.length > 0 && (
+          <button
+            type="button"
+            onClick={() => { clearStoredReview(); setCheckoutResult(null); }}
+            className="w-full text-center text-sm text-highlight underline mt-3"
+          >
+            Payment page not working? Start checkout again
+          </button>
+        )}
         <p className="text-app-faint text-xs text-center mt-3">You&rsquo;ll be redirected to Clover&rsquo;s secure checkout to complete payment.</p>
       </div>
     );
@@ -361,6 +426,7 @@ export default function CheckoutPage() {
   if (items.length === 0) {
     return (
       <div className="max-w-md mx-auto px-5 py-24 text-center">
+        <PaymentReturnNotice kind={paymentReturn} phone={currentStore?.display_phone} />
         <h1 className="font-serif font-bold text-2xl text-app mb-3">Nothing to check out</h1>
         <Link href="/menu" className="btn-primary">Browse the Menu</Link>
       </div>
@@ -536,6 +602,8 @@ export default function CheckoutPage() {
       // discount math entirely on fast connections / short timers.
       const result = {
         checkout_url: data.checkout_url,
+        // 2026-12-18: lets a return from Clover be recorded against the order.
+        order_id: data.order_id || null,
         order_number: data.order_number,
         order_total_cents: subtotal,
         discount_cents: discount,
@@ -573,6 +641,7 @@ export default function CheckoutPage() {
             : `Ordering from ${currentStore?.display_name || location}.`}
       </p>
 
+      <PaymentReturnNotice kind={paymentReturn} phone={currentStore?.display_phone} />
       <OrderTypePicker value={orderType} onChange={setOrderType} status={storeStatus} />
 
       {orderType && (
