@@ -67,6 +67,9 @@ function clearStoredReview() {
 function PaymentReturnNotice({ kind, phone }) {
   if (!kind) return null;
   const tel = String(phone || '').replace(/\D/g, '');
+  // display_phone is stored as +1XXXXXXXXXX; show it the way people write it.
+  const ten = tel.length === 11 && tel.startsWith('1') ? tel.slice(1) : tel;
+  const shown = ten.length === 10 ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : phone;
   return (
     <div role="alert" className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-6 text-left">
       <p className="text-app font-semibold">
@@ -79,7 +82,7 @@ function PaymentReturnNotice({ kind, phone }) {
       </p>
       {tel && (
         <p className="text-app-soft text-sm mt-1">
-          Rather order by phone? <a href={`tel:${tel}`} className="text-highlight font-semibold">Call {phone}</a>
+          Rather order by phone? <a href={`tel:${tel}`} className="text-highlight font-semibold">Call {shown}</a>
         </p>
       )}
     </div>
