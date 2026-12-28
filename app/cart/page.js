@@ -7,9 +7,11 @@ import { formatPrice } from '@/lib/format';
 import MemberRewardsPanel from '@/components/MemberRewardsPanel';
 import LineOptions from '@/components/LineOptions';
 import CartAddOns from '@/components/CartAddOns';
+import BasketStoreNotice, { useBasketMismatch } from '@/components/BasketStoreNotice';
 
 export default function CartPage() {
   const { items, totalCents, updateQuantity, removeItem } = useCart();
+  const mismatch = useBasketMismatch();
   // Mirrors MemberRewardsPanel's selected-reward value so the cart can show
   // a real subtotal/discount/total-due breakdown right where the reward is
   // chosen, instead of only revealing the math after checkout is submitted.
@@ -29,6 +31,7 @@ export default function CartPage() {
   return (
     <div className="max-w-2xl mx-auto px-5 py-16 pb-40 md:pb-28">
       <h1 className="font-serif font-bold text-3xl md:text-4xl text-app mb-8">Your Order</h1>
+      <BasketStoreNotice mismatch={mismatch} />
       <PromoBanner placement="cart" className="!px-0 !mx-0 !mt-0" />
       <div className="space-y-4">
         {items.map((item) => (

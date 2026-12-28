@@ -17,6 +17,7 @@ import { getSupabasePublicClient } from '@/lib/supabaseClient';
 import EmailOptIn from '@/components/EmailOptIn';
 import { EMAIL_CONSENT_VERSION, looksLikeEmail } from '@/lib/emailConsent';
 import SmsOptIn from '@/components/SmsOptIn';
+import BasketStoreNotice, { useBasketMismatch } from '@/components/BasketStoreNotice';
 import { smsConsentFields } from '@/lib/smsConsent';
 
 // Session-scoped (not localStorage): this mirrors a live, ~15-minute Clover
@@ -92,6 +93,10 @@ function PaymentReturnNotice({ kind, phone }) {
 export default function CheckoutPage() {
   const { items, totalCents } = useCart();
   const { location, current: currentStore } = useLocation();
+  // Basket from the other store: say so and stop here (BasketStoreNotice).
+  const mismatch = useBasketMismatch();
+  // A message about the old store must not stay after switching.
+  useEffect(() => { setError(''); }, [location]);
   // '' until the customer picks Pickup or Delivery -- nothing is pre-selected
   // (owner decision 2026-09-25: a pre-selected pickup was ordered by mistake).
   const [orderType, setOrderType] = useState('');
@@ -444,6 +449,10 @@ export default function CheckoutPage() {
     e.preventDefault();
     setError('');
     setRedirectNotice('');
+    if (mismatch) {
+      window.scrollTo(0, 0);
+      return;
+    }
 
     // Same 10-digit validation the server (app/api/checkout and the Online
     // Order Intake workflow) enforces -- catching it here means a mistyped
@@ -645,6 +654,7 @@ export default function CheckoutPage() {
       </p>
 
       <PaymentReturnNotice kind={paymentReturn} phone={currentStore?.display_phone} />
+      <BasketStoreNotice mismatch={mismatch} />
       <OrderTypePicker value={orderType} onChange={setOrderType} status={storeStatus} />
 
       {orderType && (
@@ -780,9 +790,11 @@ export default function CheckoutPage() {
         {error && <p className="text-danger text-sm">{error}</p>}
         {redirectNotice && <p className="text-highlight text-sm">{redirectNotice}</p>}
 
-        <button type="submit" disabled={submitting || !orderType || closedNoPreorder || cannotOrderNow || (preorderOn && when.mode === 'later' && !when.at)} className="btn-primary w-full justify-center !flex disabled:opacity-50">
+        <button type="submit" disabled={submitting || !!mismatch || !orderType || closedNoPreorder || cannotOrderNow || (preorderOn && when.mode === 'later' && !when.at)} className="btn-primary w-full justify-center !flex disabled:opacity-50">
           {submitting
             ? 'Starting checkout…'
+            : mismatch
+              ? 'Choose your store above'
             : closedNoPreorder
               ? 'Closed now'
               : !orderType

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useEngaged } from '@/lib/floatingSlot';
 import { useLocation } from '@/lib/location';
+import { useLocationSwitch } from '@/components/LocationPicker';
 import { useStoreStatus } from '@/lib/useStoreStatus';
 import { getStoreLocations } from '@/lib/storeLocations';
 import { getSupabasePublicClient } from '@/lib/supabaseClient';
@@ -137,7 +138,9 @@ export default function MimisChat({ liftForTabBar = false }) {
   const [recentNumbers, setRecentNumbers] = useState([]);
   const sessionRef = useRef(null);
   const startingRef = useRef(null);
-  const { location, setLocation } = useLocation();
+  const { location } = useLocation();
+  // Same rule as the header: changing store asks first, then empties the basket.
+  const switchTo = useLocationSwitch();
   const status = useStoreStatus(open ? location : null);
   const [ctx, setCtx] = useState({}); // shared form state across screens
   const [busy, setBusy] = useState(false);
@@ -403,7 +406,7 @@ export default function MimisChat({ liftForTabBar = false }) {
         <Bubble>Which Mimi&rsquo;s?</Bubble>
         <div className="space-y-2">
           {stores.map((s) => (
-            <Choice key={s.key} onClick={() => { setLocation(s.key); log('tap', { label: `Store: ${s.key}` }); back(); }}>
+            <Choice key={s.key} onClick={() => { if (!switchTo(s.key)) return; log('tap', { label: `Store: ${s.key}` }); back(); }}>
               {s.name}<span className="block text-xs font-normal text-app-soft">{s.address}</span>
             </Choice>
           ))}
