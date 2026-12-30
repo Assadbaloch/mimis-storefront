@@ -457,6 +457,12 @@ h1, h2, h3, p, li, a, span {
 }
 .input::placeholder { color: color-mix(in srgb, var(--mimis-text) 40%, transparent); }
 .input:focus { border-color: var(--mimis-highlight); }
+/* 2026-12-30: the open list of a <select> took .input's light text but kept the
+   browser's white background, so in dark mode the pre-order times could not be
+   read. Options need their own solid colours; color-scheme covers the list's
+   frame and scrollbar. */
+.input option, .input optgroup { background-color: var(--mimis-surface-strong); color: var(--mimis-text); }
+.dark select.input { color-scheme: dark; }
 
 .badge {
   font-size: 11px;
