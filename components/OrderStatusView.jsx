@@ -371,7 +371,14 @@ export default function OrderStatusView({ heading, requireActive = false }) {
             <div className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-5 text-center">
               <p className="text-app font-semibold text-sm">Your delivery PIN</p>
               <p className="text-highlight font-bold text-3xl tracking-[0.3em] my-1">{delivery.pin}</p>
-              <p className="text-app-soft text-xs">Give this code to the driver only when you have your food in hand.</p>
+              <p className="text-app-soft text-sm">You have to give this PIN to the delivery driver.</p>
+              <p className="text-app-soft text-xs mt-1">Give it only when you have your food in hand.</p>
+            </div>
+          )}
+          {!delivery.pin && delivery.pin_expected && (
+            <div className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-5 text-center">
+              <p className="text-app font-semibold text-sm">Your delivery PIN will show here</p>
+              <p className="text-app-soft text-xs mt-1">Your driver will ask you for it at the door. Please keep this page open or come back to it.</p>
             </div>
           )}
 

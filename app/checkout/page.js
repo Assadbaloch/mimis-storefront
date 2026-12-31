@@ -11,6 +11,7 @@ import MemberRewardsPanel from '@/components/MemberRewardsPanel';
 import PromoBanner from '@/components/PromoBanner';
 import OrderTypePicker from '@/components/OrderTypePicker';
 import WhenPicker from '@/components/WhenPicker';
+import HandoffPicker, { useHandoffChoice } from '@/components/HandoffPicker';
 import { useStoreStatus } from '@/lib/useStoreStatus';
 import { whenShort, whenLong, opensSentence, orderingState } from '@/lib/storeHours';
 import { getSupabasePublicClient } from '@/lib/supabaseClient';
@@ -100,6 +101,9 @@ export default function CheckoutPage() {
   // '' until the customer picks Pickup or Delivery -- nothing is pre-selected
   // (owner decision 2026-09-25: a pre-selected pickup was ordered by mistake).
   const [orderType, setOrderType] = useState('');
+  // Delivery hand-over (2026-12-31): '' until chosen; only asked when switched on.
+  const askHandoff = useHandoffChoice(orderType === 'delivery');
+  const [handoff, setHandoff] = useState('');
   // Pre-orders (2026-10-24): "Order now" or "Pre-order for later". Only shown
   // when the owner has switched website pre-orders on (WhenPicker renders
   // nothing otherwise), so with them off checkout is unchanged.
@@ -491,6 +495,10 @@ export default function CheckoutPage() {
         setError('Please fill in your full delivery address.');
         return;
       }
+      if (askHandoff && !handoff) {
+        setError('Please choose: leave it at my door, or hand it to me.');
+        return;
+      }
     }
 
     const delivery_address = orderType === 'delivery' ? {
@@ -501,6 +509,7 @@ export default function CheckoutPage() {
       postal_code: form.postal_code.trim(),
       phone: form.phone_number.trim(),
       contact_name: `${form.first_name} ${form.last_name}`.trim(),
+      ...(askHandoff && handoff && { handoff }),
     } : undefined;
 
     setSubmitting(true);
@@ -761,6 +770,7 @@ export default function CheckoutPage() {
               <input required placeholder="State*" value={form.state} onChange={update('state')} className="input col-span-1" />
               <input required placeholder="ZIP*" value={form.postal_code} onChange={update('postal_code')} className="input col-span-1" />
             </div>
+            {askHandoff && <HandoffPicker value={handoff} onChange={setHandoff} />}
           </div>
         )}
 
