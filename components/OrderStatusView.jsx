@@ -365,6 +365,16 @@ export default function OrderStatusView({ heading, requireActive = false }) {
             ))}
           </div>
 
+          {/* Delivery PIN (2026-12-31): only on the private link, only while the
+              order is on its way to them. The server decides (lookup_order_status). */}
+          {delivery.pin && (
+            <div className="rounded-app border border-highlight-line bg-highlight-wash p-4 mb-5 text-center">
+              <p className="text-app font-semibold text-sm">Your delivery PIN</p>
+              <p className="text-highlight font-bold text-3xl tracking-[0.3em] my-1">{delivery.pin}</p>
+              <p className="text-app-soft text-xs">Give this code to the driver only when you have your food in hand.</p>
+            </div>
+          )}
+
           {/* Courier name + phone — only once assigned */}
           {dStepIndex >= 1 && (
             <div className="space-y-2 mb-3">
